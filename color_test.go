@@ -662,3 +662,28 @@ func TestRGB(t *testing.T) {
 		})
 	}
 }
+
+func TestRGBClampsOutOfRangeChannels(t *testing.T) {
+	NoColor = false
+
+	// Out-of-range channels must be clamped to 0-255 so the emitted SGR
+	// sequence stays valid; values in range must pass through unchanged.
+	cases := []struct {
+		name string
+		got  string
+		want string
+	}{
+		{"RGB", RGB(300, -5, 256).Sprint("x"), "\x1b[38;2;255;0;255mx\x1b[0;22;0;0;0m"},
+		{"BgRGB", BgRGB(300, -5, 256).Sprint("x"), "\x1b[48;2;255;0;255mx\x1b[0;22;0;0;0m"},
+		{"AddRGB", New().AddRGB(300, -5, 256).Sprint("x"), "\x1b[38;2;255;0;255mx\x1b[0;22;0;0;0m"},
+		{"AddBgRGB", New().AddBgRGB(300, -5, 256).Sprint("x"), "\x1b[48;2;255;0;255mx\x1b[0;22;0;0;0m"},
+		{"RGB in range", RGB(255, 128, 0).Sprint("x"), "\x1b[38;2;255;128;0mx\x1b[0;22;0;0;0m"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.got != tc.want {
+				t.Errorf("got %q, want %q", tc.got, tc.want)
+			}
+		})
+	}
+}
