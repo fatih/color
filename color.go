@@ -291,15 +291,15 @@ func (c *Color) Fprint(w io.Writer, a ...interface{}) (n int, err error) {
 		return n, err
 	}
 
-	nn, err := fmt.Fprint(w, a...)
+	nn, writeErr := fmt.Fprint(w, a...)
 	n += nn
-	if err != nil {
-		return
-	}
 
-	nn, err = c.unsetWriter(w)
-	n += nn
-	return n, err
+	resetN, resetErr := c.unsetWriter(w)
+	n += resetN
+	if writeErr != nil {
+		return n, writeErr
+	}
+	return n, resetErr
 }
 
 // Print formats using the default formats for its operands and writes to
@@ -324,15 +324,15 @@ func (c *Color) Fprintf(w io.Writer, format string, a ...interface{}) (n int, er
 		return n, err
 	}
 
-	nn, err := fmt.Fprintf(w, format, a...)
+	nn, writeErr := fmt.Fprintf(w, format, a...)
 	n += nn
-	if err != nil {
-		return
-	}
 
-	nn, err = c.unsetWriter(w)
-	n += nn
-	return n, err
+	resetN, resetErr := c.unsetWriter(w)
+	n += resetN
+	if writeErr != nil {
+		return n, writeErr
+	}
+	return n, resetErr
 }
 
 // Printf formats according to a format specifier and writes to standard output.

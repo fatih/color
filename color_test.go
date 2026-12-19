@@ -2,6 +2,7 @@ package color
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -514,6 +515,62 @@ func TestColor_Fprint(t *testing.T) {
 	if n != len(got) {
 		t.Errorf("Fprint byte count does not match actual bytes written\n\nwant: %d\n got: %d", len(got), n)
 	}
+}
+
+func TestColor_FprintResetsAfterWriteError(t *testing.T) {
+	NoColor = false
+	errWrite := errors.New("content write failed")
+	w := &writeErrorAfterFirstWrite{err: errWrite}
+	c := New(FgRed)
+	c.EnableColor()
+
+	n, err := c.Fprint(w, "payload")
+	if !errors.Is(err, errWrite) {
+		t.Fatalf("Fprint error = %v, want %v", err, errWrite)
+	}
+
+	want := "\x1b[31m\x1b[0m"
+	if got := w.buf.String(); got != want {
+		t.Errorf("writes = %q, want %q", got, want)
+	}
+	if n != len(want) {
+		t.Errorf("bytes written = %d, want %d", n, len(want))
+	}
+}
+
+func TestColor_FprintfResetsAfterWriteError(t *testing.T) {
+	NoColor = false
+	errWrite := errors.New("content write failed")
+	w := &writeErrorAfterFirstWrite{err: errWrite}
+	c := New(FgRed)
+	c.EnableColor()
+
+	n, err := c.Fprintf(w, "%s", "payload")
+	if !errors.Is(err, errWrite) {
+		t.Fatalf("Fprintf error = %v, want %v", err, errWrite)
+	}
+
+	want := "\x1b[31m\x1b[0m"
+	if got := w.buf.String(); got != want {
+		t.Errorf("writes = %q, want %q", got, want)
+	}
+	if n != len(want) {
+		t.Errorf("bytes written = %d, want %d", n, len(want))
+	}
+}
+
+type writeErrorAfterFirstWrite struct {
+	buf    bytes.Buffer
+	writes int
+	err    error
+}
+
+func (w *writeErrorAfterFirstWrite) Write(p []byte) (int, error) {
+	w.writes++
+	if w.writes == 2 {
+		return 0, w.err
+	}
+	return w.buf.Write(p)
 }
 
 func TestColor_Fprintln(t *testing.T) {
