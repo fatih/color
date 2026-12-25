@@ -119,6 +119,62 @@ func TestColorEquals_DuplicateAttributes(t *testing.T) {
 	}
 }
 
+func TestColorEquals_RGB(t *testing.T) {
+	c1 := RGB(255, 128, 0)
+	c2 := RGB(255, 128, 0)
+	c3 := RGB(0, 128, 255)
+	c4 := BgRGB(255, 128, 0)
+	c5 := RGB(128, 255, 0)
+
+	if !c1.Equals(c2) {
+		t.Error("Identical RGB colors are not equal")
+	}
+
+	if c1.Equals(c3) {
+		t.Error("Different RGB colors (permutations of R, G, B) should not be equal")
+	}
+
+	if c1.Equals(c4) {
+		t.Error("Foreground and background RGB colors should not be equal")
+	}
+
+	if c1.Equals(c5) {
+		t.Error("RGB(255, 128, 0) and RGB(128, 255, 0) should not be equal")
+	}
+
+	// Mixing with other attributes in different order
+	mixed1 := New(Bold).AddRGB(255, 128, 0)
+	mixed2 := RGB(255, 128, 0).Add(Bold)
+	mixed3 := New(Underline).AddRGB(255, 128, 0)
+
+	if !mixed1.Equals(mixed2) {
+		t.Error("Colors with same RGB and attributes in different order should be equal")
+	}
+
+	if mixed1.Equals(mixed3) {
+		t.Error("Colors with different attributes should not be equal")
+	}
+
+	// Chained RGB groups in different order render different final colors
+	chained1 := New().AddRGB(1, 2, 3).AddRGB(4, 5, 6)
+	chained2 := New().AddRGB(4, 5, 6).AddRGB(1, 2, 3)
+	if chained1.Equals(chained2) {
+		t.Error("Chained RGB colors in different order should not be equal")
+	}
+
+	// 256-color sequences (38;5;n and 48;5;n)
+	fg256 := New(Attribute(38), Attribute(5), Attribute(200))
+	fg256Perm := New(Attribute(200), Attribute(5), Attribute(38))
+	if fg256.Equals(fg256Perm) {
+		t.Error("256-color foreground sequence should not equal its permutation")
+	}
+	bg256 := New(Attribute(48), Attribute(5), Attribute(200))
+	bg256Perm := New(Attribute(200), Attribute(5), Attribute(48))
+	if bg256.Equals(bg256Perm) {
+		t.Error("256-color background sequence should not equal its permutation")
+	}
+}
+
 func TestNoColor(t *testing.T) {
 	rb := new(bytes.Buffer)
 	Output = rb
