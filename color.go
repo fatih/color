@@ -532,6 +532,12 @@ func extractComponents(params []Attribute) []colorComponent {
 				data: [5]Attribute{params[i], params[i+1], params[i+2], params[i+3], params[i+4]},
 			})
 			i += 5
+		} else if (params[i] == foreground || params[i] == background) && i+2 < len(params) && params[i+1] == 5 {
+			comps = append(comps, colorComponent{
+				len:  3,
+				data: [5]Attribute{params[i], params[i+1], params[i+2]},
+			})
+			i += 3
 		} else {
 			comps = append(comps, colorComponent{
 				len:  1,
@@ -544,6 +550,9 @@ func extractComponents(params []Attribute) []colorComponent {
 }
 
 // Equals returns a boolean value indicating whether two colors are equal.
+// Independent SGR attributes are compared without regard to order, while ordering
+// is preserved within color components and across repeated foreground/background
+// color sequences.
 func (c *Color) Equals(c2 *Color) bool {
 	if c == nil && c2 == nil {
 		return true
@@ -563,15 +572,43 @@ func (c *Color) Equals(c2 *Color) bool {
 	}
 
 	counts := make(map[colorComponent]int, len(cComps))
+	var fgSeq1, bgSeq1 []colorComponent
 	for _, comp := range cComps {
-		counts[comp]++
+		if comp.len == 1 {
+			counts[comp]++
+		} else if comp.data[0] == foreground {
+			fgSeq1 = append(fgSeq1, comp)
+		} else {
+			bgSeq1 = append(bgSeq1, comp)
+		}
 	}
 
+	var fgSeq2, bgSeq2 []colorComponent
 	for _, comp := range c2Comps {
-		if counts[comp] == 0 {
+		if comp.len == 1 {
+			if counts[comp] == 0 {
+				return false
+			}
+			counts[comp]--
+		} else if comp.data[0] == foreground {
+			fgSeq2 = append(fgSeq2, comp)
+		} else {
+			bgSeq2 = append(bgSeq2, comp)
+		}
+	}
+
+	if len(fgSeq1) != len(fgSeq2) || len(bgSeq1) != len(bgSeq2) {
+		return false
+	}
+	for i := range fgSeq1 {
+		if fgSeq1[i] != fgSeq2[i] {
 			return false
 		}
-		counts[comp]--
+	}
+	for i := range bgSeq1 {
+		if bgSeq1[i] != bgSeq2[i] {
+			return false
+		}
 	}
 
 	return true
