@@ -288,6 +288,13 @@ func (c *Color) Add(value ...Attribute) *Color {
 func (c *Color) Fprint(w io.Writer, a ...interface{}) (n int, err error) {
 	n, err = c.setWriter(w)
 	if err != nil {
+		// A writer may report an error after accepting part of the opening
+		// escape sequence. Close the sequence when that happens so a reused
+		// writer is not left in a colored state.
+		if n > 0 {
+			resetN, _ := c.unsetWriter(w)
+			n += resetN
+		}
 		return n, err
 	}
 
@@ -321,6 +328,10 @@ func (c *Color) Print(a ...interface{}) (n int, err error) {
 func (c *Color) Fprintf(w io.Writer, format string, a ...interface{}) (n int, err error) {
 	n, err = c.setWriter(w)
 	if err != nil {
+		if n > 0 {
+			resetN, _ := c.unsetWriter(w)
+			n += resetN
+		}
 		return n, err
 	}
 
@@ -350,7 +361,32 @@ func (c *Color) Printf(format string, a ...interface{}) (n int, err error) {
 // On Windows, users should wrap w with colorable.NewColorable() if w is of
 // type *os.File.
 func (c *Color) Fprintln(w io.Writer, a ...interface{}) (n int, err error) {
-	return fmt.Fprintln(w, c.wrap(sprintln(a...)))
+	n, err = c.setWriter(w)
+	if err != nil {
+		if n > 0 {
+			resetN, _ := c.unsetWriter(w)
+			n += resetN
+		}
+		return n, err
+	}
+
+	nn, err := fmt.Fprint(w, sprintln(a...))
+	n += nn
+	if err != nil {
+		resetN, _ := c.unsetWriter(w)
+		n += resetN
+		return n, err
+	}
+
+	nn, err = c.unsetWriter(w)
+	n += nn
+	if err != nil {
+		return n, err
+	}
+
+	nn, err = fmt.Fprintln(w)
+	n += nn
+	return n, err
 }
 
 // Println formats using the default formats for its operands and writes to
