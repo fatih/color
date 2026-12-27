@@ -662,3 +662,43 @@ func TestRGB(t *testing.T) {
 		})
 	}
 }
+
+func TestSprintEscapeSequences(t *testing.T) {
+	for _, tt := range []struct {
+		color *Color
+		want  string
+	}{
+		{New(), "\x1b[mok\x1b[m"},
+		{New(Bold, FgGreen, Underline), "\x1b[1;32;4mok\x1b[22;0;24m"},
+		{New(-1, 1234), "\x1b[-1;1234mok\x1b[0;0m"},
+	} {
+		tt.color.EnableColor()
+		if got := tt.color.Sprint("ok"); got != tt.want {
+			t.Errorf("Sprint = %q, want %q", got, tt.want)
+		}
+	}
+}
+
+func BenchmarkColorSprint(b *testing.B) {
+	for _, tt := range []struct {
+		name  string
+		color *Color
+	}{
+		{"Foreground", New(FgGreen)},
+		{"Mixed", New(Bold, FgGreen, Underline)},
+		{"RGB", RGB(140, 220, 110)},
+		{"Disabled", New(FgGreen)},
+	} {
+		b.Run(tt.name, func(b *testing.B) {
+			if tt.name == "Disabled" {
+				tt.color.DisableColor()
+			} else {
+				tt.color.EnableColor()
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				tt.color.Sprint("PASS")
+			}
+		})
+	}
+}
