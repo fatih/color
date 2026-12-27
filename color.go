@@ -477,7 +477,7 @@ func (c *Color) wrap(s string) string {
 }
 
 func (c *Color) format() string {
-	return fmt.Sprintf("%s[%sm", escape, c.sequence())
+	return escape + "[" + c.sequence() + "m"
 }
 
 func (c *Color) unformat() string {
@@ -492,7 +492,7 @@ func (c *Color) unformat() string {
 		}
 	}
 
-	return fmt.Sprintf("%s[%sm", escape, strings.Join(format, ";"))
+	return escape + "[" + strings.Join(format, ";") + "m"
 }
 
 // DisableColor disables the color output. Useful to not change any existing
