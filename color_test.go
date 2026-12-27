@@ -630,6 +630,25 @@ func TestColor_Fprintln_Newline(t *testing.T) {
 	}
 }
 
+func TestColor_Fprintln_PartialPrefixErrorResetsColor(t *testing.T) {
+	NoColor = false
+	w := &partialWriteError{err: io.ErrShortWrite}
+	c := New(FgRed)
+
+	n, err := c.Fprintln(w, "foo")
+	if !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("Fprintln error = %v, want %v", err, io.ErrShortWrite)
+	}
+
+	want := "\x1b[\x1b[0m"
+	if got := w.buf.String(); got != want {
+		t.Fatalf("Fprintln partial write = %q, want %q", got, want)
+	}
+	if n != len(want) {
+		t.Fatalf("Fprintln byte count = %d, want %d", n, len(want))
+	}
+}
+
 func readRaw(t *testing.T, r io.Reader) string {
 	t.Helper()
 
