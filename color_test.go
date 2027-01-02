@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/mattn/go-colorable"
@@ -661,4 +662,99 @@ func TestRGB(t *testing.T) {
 			BgRGB(tt.r, tt.g, tt.b).AddRGB(255, 255, 255).Println("with foreground")
 		})
 	}
+}
+
+func TestCachedColor_NoColorEnv(t *testing.T) {
+	origNoColor := NoColor
+	origOutput := Output
+	t.Cleanup(func() {
+		NoColor = origNoColor
+		Output = origOutput
+	})
+	NoColor = false
+
+	t.Run("NO_COLOR set after cache populated", func(t *testing.T) {
+		t.Setenv("NO_COLOR", "")
+		colorsCacheMu.Lock()
+		clear(colorsCache)
+		colorsCacheMu.Unlock()
+
+		if got, want := RedString("red"), "\x1b[31mred\x1b[0m"; got != want {
+			t.Fatalf("RedString before NO_COLOR: got %q, want %q", got, want)
+		}
+
+		t.Setenv("NO_COLOR", "1")
+
+		if got, want := RedString("red"), "red"; got != want {
+			t.Errorf("RedString with NO_COLOR=1: got %q, want %q", got, want)
+		}
+
+		buf := new(bytes.Buffer)
+		Output = buf
+		Red("red")
+		if got, want := buf.String(), "red\n"; got != want {
+			t.Errorf("Red with NO_COLOR=1: got %q, want %q", got, want)
+		}
+	})
+
+	t.Run("NO_COLOR unset after cache populated", func(t *testing.T) {
+		t.Setenv("NO_COLOR", "1")
+		colorsCacheMu.Lock()
+		clear(colorsCache)
+		colorsCacheMu.Unlock()
+
+		if got, want := GreenString("green"), "green"; got != want {
+			t.Fatalf("GreenString with NO_COLOR=1: got %q, want %q", got, want)
+		}
+
+		os.Unsetenv("NO_COLOR")
+
+		if got, want := GreenString("green"), "\x1b[32mgreen\x1b[0m"; got != want {
+			t.Errorf("GreenString after unsetting NO_COLOR: got %q, want %q", got, want)
+		}
+
+		buf := new(bytes.Buffer)
+		Output = buf
+		Green("green")
+		if got, want := buf.String(), "\x1b[32mgreen\n\x1b[0m"; got != want {
+			t.Errorf("Green after unsetting NO_COLOR: got %q, want %q", got, want)
+		}
+	})
+
+	t.Run("concurrent access", func(t *testing.T) {
+		t.Setenv("NO_COLOR", "")
+		colorsCacheMu.Lock()
+		clear(colorsCache)
+		colorsCacheMu.Unlock()
+
+		var wg sync.WaitGroup
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for j := 0; j < 100; j++ {
+					if got, want := BlueString("blue"), "\x1b[34mblue\x1b[0m"; got != want {
+						t.Errorf("BlueString: got %q, want %q", got, want)
+						return
+					}
+				}
+			}()
+		}
+		wg.Wait()
+
+		t.Setenv("NO_COLOR", "1")
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for j := 0; j < 100; j++ {
+					if got, want := BlueString("blue"), "blue"; got != want {
+						t.Errorf("BlueString with NO_COLOR=1: got %q, want %q", got, want)
+						return
+					}
+				}
+			}()
+		}
+		wg.Wait()
+	})
 }

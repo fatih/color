@@ -31,7 +31,7 @@ var (
 
 	// colorsCache is used to reduce the count of created Color objects and
 	// allows to reuse already created objects with required Attribute.
-	colorsCache   = make(map[Attribute]*Color)
+	colorsCache   = make(map[colorCacheKey]*Color)
 	colorsCacheMu sync.Mutex // protects colorsCache
 )
 
@@ -550,14 +550,25 @@ func boolPtr(v bool) *bool {
 	return &v
 }
 
+type colorCacheKey struct {
+	attr    Attribute
+	noColor bool
+}
+
 func getCachedColor(p Attribute) *Color {
+	noColor := noColorIsSet()
+	key := colorCacheKey{attr: p, noColor: noColor}
+
 	colorsCacheMu.Lock()
 	defer colorsCacheMu.Unlock()
 
-	c, ok := colorsCache[p]
+	c, ok := colorsCache[key]
 	if !ok {
-		c = New(p)
-		colorsCache[p] = c
+		c = &Color{params: []Attribute{p}}
+		if noColor {
+			c.noColor = boolPtr(true)
+		}
+		colorsCache[key] = c
 	}
 
 	return c
